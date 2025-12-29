@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Ultimate Car Racing</title>
+<style>
+body{
+  margin:0;
+  background:black;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  height:100vh;
+  font-family:Arial;
+}
+canvas{
+  background:#333;
+  border:4px solid white;
+}
+.controls{
+  margin-top:10px;
+}
+button{
+  width:100px;
+  height:42px;
+  margin:0 5px;
+  border:none;
+  border-radius:10px;
+  background:#00c896;
+  font-weight:bold;
+  cursor:pointer;
+}
+button:active{
+  transform:scale(0.9);
+}
+</style>
+</head>
+<body>
+
+<canvas id="game" width="300" height="520"></canvas>
+
+<div class="controls">
+  <button onclick="moveLeft()">⬅ LEFT</button>
+  <button onclick="boost()">⚡ BOOST</button>
+  <button onclick="moveRight()">RIGHT ➡</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+// LANES
+const lanes = [40, 130, 220];
+let laneIndex = 1;
+
+// GAME VARIABLES
+let score, coins, level, speed, gameOver, boostActive;
+let player, enemy, coin;
+
+function initGame(){
+  score = 0;
+  coins = 0;
+  level = 1;
+  speed = 4;
+  gameOver = false;
+  boostActive = false;
+
+  player = { y:420, w:40, h:75 };
+  enemy = { y:-100, w:40, h:75, lane:0 };
+  coin = { y:-300, w:20, h:20, lane:1 };
+  laneIndex = 1;
+  resetEnemy();
+  resetCoin();
+}
+
+// MOVEMENT
+function moveLeft(){ if(!gameOver && laneIndex>0) laneIndex--; }
+function moveRight(){ if(!gameOver && laneIndex<2) laneIndex++; }
+
+// BOOST
+function boost(){
+  if(coins>0 && !boostActive && !gameOver){
+    coins--;
+    boostActive = true;
+    speed += 3;
+    setTimeout(()=>{
+      speed -= 3;
+      boostActive = false;
+    },3000);
+  }
+}
+
+function resetEnemy(){
+  enemy.y = -100;
+  enemy.lane = Math.floor(Math.random()*3);
+}
+function resetCoin(){
+  coin.y = -300;
+  coin.lane = Math.floor(Math.random()*3);
+}
+
+// 3D CAR DRAW
+function draw3DCar(x,y,w,h,mainColor){
+  let grad = ctx.createLinearGradient(x,y,x+w,y+h);
+  grad.addColorStop(0,"white");
+  grad.addColorStop(0.3,mainColor);
+  grad.addColorStop(1,"black");
+  ctx.fillStyle = grad;
+  ctx.fillRect(x,y,w,h);
+
+  ctx.fillStyle="rgba(0,0,0,0.4)";
+  ctx.fillRect(x+5,y+10,w-10,h-20);
+}
+
+// COLLISION
+function hit(aLane,aY,aW,aH,bLane,bY,bW,bH){
+  return (
+    lanes[aLane] < lanes[bLane]+bW &&
+    lanes[aLane]+aW > lanes[bLane] &&
+    aY < bY+bH &&
+    aY+aH > bY
+  );
+}
+
+// RESTART BUTTON CLICK
+canvas.addEventListener("click",e=>{
+  if(gameOver){
+    let r = canvas.getBoundingClientRect();
+    let x = e.clientX - r.left;
+    let y = e.clientY - r.top;
+    if(x>80 && x<220 && y>300 && y<350340){
+      initGame();
+    }
+  }
+});
+
+function update(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // ROAD
+  ctx.strokeStyle="white";
+  ctx.setLineDash([20,20]);
+  ctx.beginPath();
+  ctx.moveTo(100,0); ctx.lineTo(100,520);
+  ctx.moveTo(200,0); ctx.lineTo(200,520);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if(!gameOver){
+    enemy.y += speed;
+    coin.y += speed;
+
+    if(enemy.y > canvas.height){
+      resetEnemy();
+      score++;
+      if(score % 10 === 0){
+        level++;
+        speed++;
+      }
+    }
+
+    if(coin.y > canvas.height) resetCoin();
+
+    draw3DCar(lanes[laneIndex],player.y,player.w,player.h,"#00aaff");
+    draw3DCar(lanes[enemy.lane],enemy.y,enemy.w,enemy.h,"red");
+
+    ctx.fillStyle="gold";
+    ctx.beginPath();
+    ctx.arc(lanes[coin.lane]+10,coin.y+10,10,0,Math.PI*2);
+    ctx.fill();
+
+    if(hit(laneIndex,player.y,player.w,player.h,enemy.lane,enemy.y,enemy.w,enemy.h)){
+      gameOver = true;
+      if(navigator.vibrate) navigator.vibrate(500);
+    }
+
+    if(hit(laneIndex,player.y,player.w,player.h,coin.lane,coin.y,coin.w,coin.h)){
+      coins++;
+      resetCoin();
+    }
+  } else {
+    ctx.fillStyle="white";
+    ctx.font="30px Arial";
+    ctx.fillText("GAME OVER",55,250);
+    ctx.fillStyle="#00c896";
+    ctx.fillRect(80,300,140,40);
+    ctx.fillStyle="black";
+    ctx.font="18px Arial";
+    ctx.fillText("RESTART",115,327);
+  }
+
+  // HUD
+  ctx.fillStyle="yellow";
+  ctx.font="14px Arial";
+  ctx.fillText("Score: "+score,10,20);
+  ctx.fillText("Coins: "+coins,10,40);
+  ctx.fillText("Level: "+level,10,60);
+  ctx.fillText("Speed: "+speed,10,80);
+
+  requestAnimationFrame(update);
+}
+
+// START
+initGame();
+update();
+</script>
+
+</body>
+</html>
